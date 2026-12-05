@@ -137,8 +137,9 @@
 
       async function start() {
         try {
-          reportState("starting", "Starting…");
+          reportState("starting", "Loading voice…");
           voice ??= await loadVoice();
+          reportState("starting", "Starting audio…");
           context ??= new AudioContext();
           await context.resume();
           if (!node) {
