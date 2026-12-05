@@ -51,4 +51,4 @@ coroutines. `junit:junit:4.13.2` is the only test dependency.
 
 ## Licence
 
-MIT.
+MIT — see [LICENSE](LICENSE).
