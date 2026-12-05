@@ -73,20 +73,35 @@ class NoiseService : Service() {
             return
         }
 
-        val newTrack = AudioTrack.Builder()
-            .setAudioAttributes(audioAttributes)
-            .setAudioFormat(
-                AudioFormat.Builder()
-                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                    .setSampleRate(SAMPLE_RATE)
-                    .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
-                    .build(),
-            )
-            .setBufferSizeInBytes(bufferSizeBytes)
-            .setTransferMode(AudioTrack.MODE_STREAM)
-            .build()
+        val newTrack = try {
+            AudioTrack.Builder()
+                .setAudioAttributes(audioAttributes)
+                .setAudioFormat(
+                    AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(SAMPLE_RATE)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
+                        .build(),
+                )
+                .setBufferSizeInBytes(bufferSizeBytes)
+                .setTransferMode(AudioTrack.MODE_STREAM)
+                .build()
+        } catch (failure: RuntimeException) {
+            // No audio path available: leave the button honest instead of crashing.
+            stopPlayback()
+            stopSelf()
+            return
+        }
 
-        newTrack.play()
+        try {
+            newTrack.play()
+        } catch (failure: RuntimeException) {
+            newTrack.release()
+            stopPlayback()
+            stopSelf()
+            return
+        }
+
         track = newTrack
         running = true
         Playback.setPlaying(true)
@@ -96,7 +111,10 @@ class NoiseService : Service() {
             val buffer = ShortArray(FRAMES_PER_WRITE)
             while (running) {
                 synth.fill(buffer)
-                if (newTrack.write(buffer, 0, buffer.size) < 0) break
+                // The track can be released under us by stopPlayback; a dead
+                // track must end the thread, not crash the app.
+                val written = runCatching { newTrack.write(buffer, 0, buffer.size) }.getOrNull()
+                if (written == null || written < 0) break
             }
         }, "brown-noise").also { it.start() }
     }
