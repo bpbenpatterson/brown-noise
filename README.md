@@ -27,6 +27,25 @@ when the audio is routed to the phone's own speaker, which needs it.
 Everything is synthesised sample by sample into an `AudioTrack`; there are
 no audio assets.
 
+## The same sound on a computer
+
+The voice is defined once, in [`voice.json`](voice.json), and reproduced by
+three implementations that are checked against each other.
+
+**Browser** — <https://bpbenpatterson.github.io/brown-noise/> (nothing to
+install; generates forever with no loop).
+
+**WAV, offline** — stdlib-only Python, so it runs in WSL:
+
+```bash
+python3 tools/waterfall.py --minutes 60 --out brown.wav
+python3 tools/waterfall.py --minutes 60 --out brown.wav --speaker   # +15 dB for laptop speakers
+python3 tools/waterfall.py --check                                  # verify against voice.json
+```
+
+A 60-minute file is about 600 MB at 44.1 kHz stereo 16-bit, and takes a couple
+of minutes to render.
+
 ## Building
 
 Requires a JDK 21 (with `javac` — a JRE will fail on `javaCompiler`), the
