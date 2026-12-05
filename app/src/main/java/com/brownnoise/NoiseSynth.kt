@@ -74,7 +74,10 @@ class NoiseSynth(seed: Long = 1) {
         private const val SWELL_RATE_HZ = 0.05
         private const val SWELL_DEPTH = 0.12
 
-        /** Tuned by measurement: puts the voice at about -18 dBFS RMS. */
-        private const val GAIN = 0.42
+        /**
+         * Tuned by ear and measurement: -27 dBFS RMS. The phone at minimum
+         * media volume was still too loud at -18, and the phone cannot go lower.
+         */
+        private const val GAIN = 0.15
     }
 }

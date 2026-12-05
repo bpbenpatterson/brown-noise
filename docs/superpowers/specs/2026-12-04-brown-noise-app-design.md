@@ -98,11 +98,12 @@ build is reproducible rather than dependent on the system Gradle.
   1.2 kHz that kills the hiss (a waterfall's top end is dark, not airy),
   then a DC blocker and a soft clip. A 0.05 Hz swell at ±12% moves the
   level slowly, so it breathes like water instead of roaring flat. Measured:
-  **−18 dBFS RMS**, peak under 10 k, left/right correlation ≈ 0.
-- **Level** — deliberately quiet: this is sleep audio on headphones, and the
-  first voice shipped at −12 dBFS was uncomfortably loud. Chosen by ear in a
-  three-way audition on the connected phone; the phone's media keys remain
-  the volume control.
+  **−27 dBFS RMS**, peak under 4 k, left/right correlation ≈ 0.
+- **Level** — deliberately quiet: this is sleep audio on headphones. The
+  first voice shipped at −12 dBFS and was uncomfortably loud; −18 dBFS was
+  still too loud with the phone at *minimum* media volume, and the phone
+  cannot go lower, so the master gain is now −27 dBFS. Chosen by ear on the
+  connected phone; the phone's media keys remain the volume control.
 - **Notification** — low-importance, ongoing, silent channel. Shows
   "Brown noise playing" with a Stop action; tapping the body opens the
   activity. Stop from the notification stops audio, the service, and the

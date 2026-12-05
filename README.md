@@ -14,7 +14,7 @@ Written for sleeping or focusing: no timer, no colours, no settings screen.
 
 ## The sound
 
-A waterfall, not a hiss: measured at −18 dBFS RMS with peaks under −10 dBFS,
+A waterfall, not a hiss: measured at −27 dBFS RMS with peaks under −19 dBFS,
 a two-pole low-pass at 1.2 kHz (about 0.09% of the energy above 8 kHz), a
 low shelf at 110 Hz, a 0.05 Hz swell, and two independently generated
 channels (left/right correlation ≈ 0.01, so it is genuinely stereo).
