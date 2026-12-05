@@ -3,6 +3,7 @@ package com.brownnoise
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -47,13 +48,15 @@ class NoiseService : Service() {
     }
 
     private fun startPlayback() {
-        if (thread != null) return
-
+        // Post (or re-post) the notification first: a repeat start is how the
+        // activity surfaces the notification after a late permission grant.
         startForeground(NOTIFICATION_ID, buildNotification())
 
-        val generator = BrownNoiseGenerator()
+        if (thread != null) return
+
+        val synth = NoiseSynth()
         val minBufferBytes =
-            AudioTrack.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
+            AudioTrack.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)
         val bufferSizeBytes = maxOf(minBufferBytes * 2, 32_768)
 
         val newTrack = AudioTrack.Builder()
@@ -67,7 +70,7 @@ class NoiseService : Service() {
                 AudioFormat.Builder()
                     .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                     .setSampleRate(SAMPLE_RATE)
-                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
                     .build(),
             )
             .setBufferSizeInBytes(bufferSizeBytes)
@@ -83,7 +86,7 @@ class NoiseService : Service() {
             Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
             val buffer = ShortArray(FRAMES_PER_WRITE)
             while (running) {
-                generator.fill(buffer)
+                synth.fill(buffer)
                 if (newTrack.write(buffer, 0, buffer.size) < 0) break
             }
         }, "brown-noise").also { it.start() }
@@ -116,7 +119,7 @@ class NoiseService : Service() {
         if (manager.getNotificationChannel(CHANNEL_ID) == null) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Playback",
+                getString(R.string.notification_channel_name),
                 NotificationManager.IMPORTANCE_LOW,
             ).apply {
                 setSound(null, null)
@@ -126,12 +129,29 @@ class NoiseService : Service() {
         }
     }
 
-    private fun buildNotification(): Notification =
-        Notification.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_media_play)
-            .setContentTitle(getString(R.string.app_name))
+    private fun buildNotification(): Notification {
+        val openApp = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val stopNoise = PendingIntent.getService(
+            this,
+            1,
+            Intent(this, NoiseService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        return Notification.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_noise)
+            .setContentTitle(getString(R.string.notification_title))
+            .setContentIntent(openApp)
             .setOngoing(true)
+            .setCategory(Notification.CATEGORY_TRANSPORT)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .addAction(0, getString(R.string.notification_stop), stopNoise)
             .build()
+    }
 
     companion object {
         const val ACTION_START = "com.brownnoise.action.START"
@@ -140,7 +160,7 @@ class NoiseService : Service() {
         private const val CHANNEL_ID = "brown_noise_playback"
         private const val NOTIFICATION_ID = 1
         private const val SAMPLE_RATE = 44_100
-        private const val FRAMES_PER_WRITE = 2_048
+        private const val FRAMES_PER_WRITE = 4_096
 
         fun start(context: Context) {
             val intent = Intent(context, NoiseService::class.java).setAction(ACTION_START)

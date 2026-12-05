@@ -5,4 +5,7 @@
     <string name="status_playing">Playing</string>
     <string name="action_start">Start</string>
     <string name="action_stop">Stop</string>
+    <string name="notification_channel_name">Playback</string>
+    <string name="notification_title">Brown noise playing</string>
+    <string name="notification_stop">Stop</string>
 </resources>
