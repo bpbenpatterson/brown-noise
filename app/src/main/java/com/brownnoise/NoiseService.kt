@@ -8,18 +8,22 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
+import android.media.AudioRouting
 import android.media.AudioManager
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.os.IBinder
 import android.os.Process
+import android.util.Log
 
 class NoiseService : Service() {
 
     private var track: AudioTrack? = null
     private var thread: Thread? = null
     private var focusRequest: AudioFocusRequest? = null
+    private var routingListener: AudioRouting.OnRoutingChangedListener? = null
 
     private val audioAttributes: AudioAttributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -103,6 +107,9 @@ class NoiseService : Service() {
         }
 
         track = newTrack
+        applyOutputGain(newTrack, synth)
+        routingListener = AudioRouting.OnRoutingChangedListener { applyOutputGain(newTrack, synth) }
+            .also { newTrack.addOnRoutingChangedListener(it, null) }
         running = true
         Playback.setPlaying(true)
 
@@ -147,6 +154,16 @@ class NoiseService : Service() {
         focusRequest = null
     }
 
+    /**
+     * The phone's own speaker is much less efficient than earbuds, so the same
+     * digital level is fine in your ears and inaudible on a nightstand.
+     */
+    private fun applyOutputGain(track: AudioTrack, synth: NoiseSynth) {
+        val onSpeaker = track.routedDevice?.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+        synth.outputScale = if (onSpeaker) SPEAKER_GAIN else 1.0
+        Log.i(TAG, "routed=${track.routedDevice?.type} outputScale=${synth.outputScale}")
+    }
+
     private fun stopPlayback() {
         running = false
         try {
@@ -157,6 +174,8 @@ class NoiseService : Service() {
         thread = null
 
         track?.let { stopping ->
+            routingListener?.let { stopping.removeOnRoutingChangedListener(it) }
+            routingListener = null
             runCatching {
                 stopping.pause()
                 stopping.flush()
@@ -217,6 +236,10 @@ class NoiseService : Service() {
         private const val NOTIFICATION_ID = 1
         private const val SAMPLE_RATE = 44_100
         private const val FRAMES_PER_WRITE = 4_096
+        private const val TAG = "NoiseService"
+
+        /** ~10 dB, measured in NoiseSynthTest: earbud level -> speaker level. */
+        private const val SPEAKER_GAIN = 3.16
 
         fun start(context: Context) {
             val intent = Intent(context, NoiseService::class.java).setAction(ACTION_START)

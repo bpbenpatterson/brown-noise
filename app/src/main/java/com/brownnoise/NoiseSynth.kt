@@ -29,6 +29,15 @@ class NoiseSynth(seed: Long = 1) {
 
     private var time = 0.0
 
+    /**
+     * Extra gain applied on top of [GAIN], in linear units. The phone's own
+     * speaker is far less efficient than earbuds, so the service raises this
+     * when the audio is routed there rather than making earbud listeners
+     * endure a level chosen for a loudspeaker.
+     */
+    @Volatile
+    var outputScale: Double = 1.0
+
     fun fill(out: ShortArray) {
         var index = 0
         while (index + 1 < out.size) {
@@ -60,7 +69,7 @@ class NoiseSynth(seed: Long = 1) {
 
         value *= swell
         val shaped = value / (1.0 + abs(value))
-        return (shaped * GAIN * 32767.0).toInt().coerceIn(-32767, 32767).toShort()
+        return (shaped * GAIN * outputScale * 32767.0).toInt().coerceIn(-32767, 32767).toShort()
     }
 
     companion object {

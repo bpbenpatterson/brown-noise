@@ -20,7 +20,7 @@
 - Java/Kotlin target `17` (`JavaVersion.VERSION_17`, `JvmTarget.JVM_17`). Do **not** use a toolchain block; it looks for a JDK 17 that is not installed.
 - No runtime third-party dependencies. No AndroidX, no Compose, no coroutines. The only dependency in the whole project is `testImplementation("junit:junit:4.13.2")`.
 - Every Gradle command is `./gradlew` from the project root: `/mnt/data/projects/brown_noise`.
-- One adb device is attached (the test device, Android 13 / API 33). No emulator.
+- One adb device is attached (Android 13 / API 33). No emulator.
 - Every task ends with a git commit.
 
 ## Review Focus

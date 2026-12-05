@@ -20,7 +20,7 @@ to start, tap once to stop, nothing else.
   another app starting playback.
 - Sounds like a huge waterfall: deep, wide, dark-topped, and slow-moving,
   rather than a loud static hiss.
-- Runs on the connected phone (the test device, Android 13, API
+- Runs on the connected phone (the connected test phone, Android 13, API
   33), and on any Android 8.0+ (API 26) device.
 
 ## Non-goals
@@ -104,6 +104,10 @@ build is reproducible rather than dependent on the system Gradle.
   still too loud with the phone at *minimum* media volume, and the phone
   cannot go lower, so the master gain is now −27 dBFS. Chosen by ear on the
   connected phone; the phone's media keys remain the volume control.
+- **Level follows the output** — the same digital level is comfortable in
+  earbuds but inaudible on a nightstand, so the service watches the audio
+  route: 1.0x for anything but the built-in speaker, and +10 dB (3.16x) on
+  the built-in speaker, updated while playing if the route changes.
 - **Notification** — low-importance, ongoing, silent channel. Shows
   "Brown noise playing" with a Stop action; tapping the body opens the
   activity. Stop from the notification stops audio, the service, and the
@@ -122,7 +126,7 @@ build is reproducible rather than dependent on the system Gradle.
 ## Verification
 
 1. `./gradlew assembleDebug` succeeds.
-2. `adb install -r` succeeds on the connected the test device.
+2. `adb install -r` succeeds on the connected test phone.
 3. Launch, tap Start: audio audible, button reads Stop, notification
    appears.
 4. Lock the screen for 60 s: audio still playing (`adb shell dumpsys

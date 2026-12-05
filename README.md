@@ -21,6 +21,9 @@ a two-pole low-pass at 1.2 kHz (about 0.09% of the energy above 8 kHz), a
 low shelf at 110 Hz, a 0.05 Hz swell, and two independently generated
 channels (left/right correlation ≈ 0.01, so it is genuinely stereo).
 
+The level follows the output: −27 dBFS into earbuds, and about 10 dB more
+when the audio is routed to the phone's own speaker, which needs it.
+
 Everything is synthesised sample by sample into an `AudioTrack`; there are
 no audio assets.
 

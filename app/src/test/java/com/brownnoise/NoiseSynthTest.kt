@@ -54,6 +54,16 @@ class NoiseSynthTest {
     }
 
     @Test
+    fun `speaker boost is about 10 dB louder and still does not clip`() {
+        val normal = dbfs(rms(left(seed = 1, scale = 1.0)))
+        val boosted = dbfs(rms(left(seed = 1, scale = 3.16)))
+        val gain = boosted - normal
+        assertTrue("boost was $gain dB, expected 9.5..10.5 dB", gain in 9.5..10.5)
+        val peak = left(seed = 1, scale = 3.16).maxOf { abs(it) }
+        assertTrue("boosted peak was $peak, expected under 32000", peak < 32_000.0)
+    }
+
+    @Test
     fun `same seed produces the same samples`() {
         assertArrayEquals(NoiseSynth(seed = 7).fillOf(5_000), NoiseSynth(seed = 7).fillOf(5_000))
     }
@@ -73,19 +83,22 @@ class NoiseSynthTest {
         private fun NoiseSynth.fillOf(frames: Int): ShortArray =
             ShortArray(frames * 2).also { fill(it) }
 
-        private fun sample(seed: Long = 1): ShortArray {
+        private fun dbfs(level: Double): Double = 20 * log10(level / 32767.0)
+
+        private fun sample(seed: Long = 1, scale: Double = 1.0): ShortArray {
             val synth = NoiseSynth(seed = seed)
+            synth.outputScale = scale
             synth.fill(ShortArray(WARM_UP_FRAMES * 2))
             return synth.fillOf(SAMPLE_FRAMES)
         }
 
-        private fun left(seed: Long = 1): DoubleArray {
-            val interleaved = sample(seed)
+        private fun left(seed: Long = 1, scale: Double = 1.0): DoubleArray {
+            val interleaved = sample(seed, scale)
             return DoubleArray(interleaved.size / 2) { interleaved[it * 2].toDouble() }
         }
 
-        private fun right(seed: Long = 1): DoubleArray {
-            val interleaved = sample(seed)
+        private fun right(seed: Long = 1, scale: Double = 1.0): DoubleArray {
+            val interleaved = sample(seed, scale)
             return DoubleArray(interleaved.size / 2) { interleaved[it * 2 + 1].toDouble() }
         }
 
