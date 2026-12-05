@@ -1,0 +1,22 @@
+{
+  "voice": {
+    "sampleRate": 44100,
+    "leakIncrement": 0.02,
+    "leakDecay": 1.02,
+    "drive": 7.0,
+    "subCutoffHz": 110.0,
+    "subGain": 1.2,
+    "tiltHz": 1200.0,
+    "swellRateHz": 0.05,
+    "swellDepth": 0.12,
+    "gain": 0.15,
+    "speakerGain": 5.6
+  },
+  "reference": {
+    "rmsDbfs": -26.906483,
+    "peak": 3524.0,
+    "stereoCorrelation": -0.007494,
+    "highBandShare8k": 0.0008611286,
+    "lowToHighRatio": 7.760668
+  }
+}

@@ -23,9 +23,9 @@ class NoiseSynth(seed: Long = 1) {
     private val dcPreviousIn = DoubleArray(CHANNELS)
     private val dcPreviousOut = DoubleArray(CHANNELS)
 
-    private val secondsPerSample = 1.0 / SAMPLE_RATE
-    private val tiltCoefficient = 1.0 - exp(-2.0 * PI * TILT_HZ / SAMPLE_RATE)
-    private val subCoefficient = 1.0 - exp(-2.0 * PI * SUB_CUTOFF_HZ / SAMPLE_RATE)
+    private val secondsPerSample = 1.0 / VoiceSpec.SAMPLE_RATE
+    private val tiltCoefficient = 1.0 - exp(-2.0 * PI * VoiceSpec.TILT_HZ / VoiceSpec.SAMPLE_RATE)
+    private val subCoefficient = 1.0 - exp(-2.0 * PI * VoiceSpec.SUB_CUTOFF_HZ / VoiceSpec.SAMPLE_RATE)
 
     private var time = 0.0
 
@@ -42,7 +42,7 @@ class NoiseSynth(seed: Long = 1) {
         var index = 0
         while (index + 1 < out.size) {
             time += secondsPerSample
-            val swell = 1.0 + SWELL_DEPTH * sin(2.0 * PI * SWELL_RATE_HZ * time)
+            val swell = 1.0 + VoiceSpec.SWELL_DEPTH * sin(2.0 * PI * VoiceSpec.SWELL_RATE_HZ * time)
             for (channel in 0 until CHANNELS) {
                 out[index++] = nextSample(channel, swell)
             }
@@ -52,12 +52,12 @@ class NoiseSynth(seed: Long = 1) {
     private fun nextSample(channel: Int, swell: Double): Short {
         // Brown body: leaky integration of white noise gives the -6 dB/octave slope.
         val white = random.nextDouble(-1.0, 1.0)
-        leaky[channel] = (leaky[channel] + 0.02 * white) / 1.02
-        var body = leaky[channel] * DRIVE
+        leaky[channel] = (leaky[channel] + VoiceSpec.LEAK_INCREMENT * white) / VoiceSpec.LEAK_DECAY
+        var body = leaky[channel] * VoiceSpec.DRIVE
 
         // Weight below the body: a low shelf around 110 Hz.
         sub[channel] += (body - sub[channel]) * subCoefficient
-        body += sub[channel] * SUB_GAIN
+        body += sub[channel] * VoiceSpec.SUB_GAIN
 
         // Dark top: two poles at 1.2 kHz takes the hiss out.
         lowPassStageOne[channel] += (body - lowPassStageOne[channel]) * tiltCoefficient
@@ -69,24 +69,10 @@ class NoiseSynth(seed: Long = 1) {
 
         value *= swell
         val shaped = value / (1.0 + abs(value))
-        return (shaped * GAIN * outputScale * 32767.0).toInt().coerceIn(-32767, 32767).toShort()
+        return (shaped * VoiceSpec.GAIN * outputScale * 32767.0).toInt().coerceIn(-32767, 32767).toShort()
     }
 
-    companion object {
+    private companion object {
         private const val CHANNELS = 2
-        private const val SAMPLE_RATE = 44_100
-
-        private const val DRIVE = 7.0
-        private const val SUB_CUTOFF_HZ = 110.0
-        private const val SUB_GAIN = 1.2
-        private const val TILT_HZ = 1_200.0
-        private const val SWELL_RATE_HZ = 0.05
-        private const val SWELL_DEPTH = 0.12
-
-        /**
-         * Tuned by ear and measurement: -27 dBFS RMS. The phone at minimum
-         * media volume was still too loud at -18, and the phone cannot go lower.
-         */
-        private const val GAIN = 0.15
     }
 }
