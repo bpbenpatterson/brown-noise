@@ -8,6 +8,8 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.os.IBinder
@@ -17,6 +19,12 @@ class NoiseService : Service() {
 
     private var track: AudioTrack? = null
     private var thread: Thread? = null
+    private var focusRequest: AudioFocusRequest? = null
+
+    private val audioAttributes: AudioAttributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_MEDIA)
+        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+        .build()
 
     @Volatile
     private var running = false
@@ -59,13 +67,14 @@ class NoiseService : Service() {
             AudioTrack.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)
         val bufferSizeBytes = maxOf(minBufferBytes * 2, 32_768)
 
+        if (!requestFocus()) {
+            stopPlayback()
+            stopSelf()
+            return
+        }
+
         val newTrack = AudioTrack.Builder()
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build(),
-            )
+            .setAudioAttributes(audioAttributes)
             .setAudioFormat(
                 AudioFormat.Builder()
                     .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
@@ -92,6 +101,34 @@ class NoiseService : Service() {
         }, "brown-noise").also { it.start() }
     }
 
+    /**
+     * Sleep audio must not play through a call or over another app's music:
+     * losing focus stops the noise outright, so the button never lies.
+     */
+    private fun requestFocus(): Boolean {
+        val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            .setAudioAttributes(audioAttributes)
+            .setOnAudioFocusChangeListener { change ->
+                if (change == AudioManager.AUDIOFOCUS_LOSS ||
+                    change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
+                ) {
+                    stopPlayback()
+                    stopSelf()
+                }
+            }
+            .build()
+        focusRequest = request
+        val granted = getSystemService(AudioManager::class.java)
+            .requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        if (!granted) focusRequest = null
+        return granted
+    }
+
+    private fun abandonFocus() {
+        focusRequest?.let { getSystemService(AudioManager::class.java).abandonAudioFocusRequest(it) }
+        focusRequest = null
+    }
+
     private fun stopPlayback() {
         running = false
         try {
@@ -111,6 +148,7 @@ class NoiseService : Service() {
         }
         track = null
 
+        abandonFocus()
         Playback.setPlaying(false)
     }
 

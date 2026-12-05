@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Waterfall bars, kept inside the 66dp adaptive-icon safe zone. -->
+    <path
+        android:fillColor="#C08A5E"
+        android:pathData="M36,50h7v30h-7z" />
+    <path
+        android:fillColor="#C08A5E"
+        android:pathData="M50.5,34h7v46h-7z" />
+    <path
+        android:fillColor="#C08A5E"
+        android:pathData="M65,44h7v26h-7z" />
+</vector>
