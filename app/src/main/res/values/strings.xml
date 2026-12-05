@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Brown Noise</string>
+    <string name="status_stopped">Stopped</string>
+    <string name="status_playing">Playing</string>
+    <string name="action_start">Start</string>
+    <string name="action_stop">Stop</string>
+    <string name="notification_channel_name">Playback</string>
+    <string name="notification_title">Brown noise playing</string>
+    <string name="notification_stop">Stop</string>
+</resources>
