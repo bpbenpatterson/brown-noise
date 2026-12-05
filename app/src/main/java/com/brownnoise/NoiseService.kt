@@ -238,8 +238,13 @@ class NoiseService : Service() {
         private const val FRAMES_PER_WRITE = 4_096
         private const val TAG = "NoiseService"
 
-        /** ~10 dB, measured in NoiseSynthTest: earbud level -> speaker level. */
-        private const val SPEAKER_GAIN = 3.16
+        /**
+         * +15 dB. A phone speaker cannot reproduce the 110 Hz body this voice
+         * is built on, so it needs substantially more level than earbuds just
+         * to read as "there". Measured: earbud -27 dBFS, speaker peaks at
+         * about -4 dBFS, still short of the rails.
+         */
+        private const val SPEAKER_GAIN = 5.6
 
         fun start(context: Context) {
             val intent = Intent(context, NoiseService::class.java).setAction(ACTION_START)
