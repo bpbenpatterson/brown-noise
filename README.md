@@ -2,6 +2,8 @@
 
 One button. Deep, wide brown noise that keeps playing with the screen off.
 
+<img src="docs/screenshot.png" alt="The app: a big brown Start button on a dark screen" width="260">
+
 Written for sleeping or focusing: no timer, no colours, no settings screen.
 
 ## What it does
