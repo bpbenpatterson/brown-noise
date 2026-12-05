@@ -117,106 +117,92 @@ git commit -m "chore: scaffold one-screen Android app that builds and launches"
 
 ---
 
-### Task 2: Brown noise generator, unit tested
+### Task 2: The waterfall voice, unit tested
 
 **Files:**
-- Create: `app/src/main/java/com/brownnoise/BrownNoiseGenerator.kt`
-- Test: `app/src/test/java/com/brownnoise/BrownNoiseGeneratorTest.kt`
+- Create: `app/src/main/java/com/brownnoise/NoiseSynth.kt`
+- Test: `app/src/test/java/com/brownnoise/NoiseSynthTest.kt`
 
 **Interfaces:**
 - Consumes: nothing (pure Kotlin, no `android.*` imports — it must run in a plain JVM unit test).
-- Produces:
-  ```kotlin
-  class BrownNoiseGenerator(private val random: Random = Random(1)) {
-      fun next(): Short
-      fun fill(out: ShortArray)
-  }
-  ```
+- Produces: `class NoiseSynth(seed: Long = 1) { fun fill(out: ShortArray) }`, writing **interleaved stereo** frames (`L, R, L, R, …`) and filling every element of `out`.
+
+The voice was chosen by ear in a three-way audition (A deep still / B breathing / C big sub) on the connected phone. **C won.** Do not re-open the choice; do not add preset plumbing.
 
 - [ ] **Step 1: Write the failing tests**
 
-Five tests in `BrownNoiseGeneratorTest.kt`, each generating with `BrownNoiseGenerator(Random(1))`, discarding 20_000 warm-up samples via `fill(ShortArray(20_000))`, then using a 400_000-sample buffer. Values below are measured on this exact algorithm and scale — do not widen them "just in case".
+Eight tests in `NoiseSynthTest.kt`, each using `NoiseSynth(seed = 1)`, discarding 5 s of warm-up frames, then measuring 20 s. Bounds below are measured on this exact voice — the margins are wide, so do not widen them.
 
 ```kotlin
-@Test fun `level is audible and never rails`() {
-    // rms measured at 7750, peak at 20400 for this configuration
-    assertTrue(rms in 6000.0..12000.0)
-    assertTrue(maxAbs < 32000)
+@Test fun `level is a quiet sleep level, not a loud roar`() {
+    // measured -18.0 dBFS RMS (4092..4143 across seeds)
+    assertTrue(dbfs in -19.0..-16.5)
+}
+
+@Test fun `peaks stay well below the rails`() {
+    assertTrue(peak < 12_000.0)   // measured 9406..9868
+}
+
+@Test fun `stereo channels are decorrelated, so it is wide not mono`() {
+    assertTrue(abs(correlation) < 0.2)   // measured |r| = 0.0075..0.015
+}
+
+@Test fun `top end is dark, almost nothing above 8 kHz`() {
+    assertTrue(highBandShare < 0.01)     // measured 0.00086: 11x margin
+}
+
+@Test fun `weight sits low, more energy under 200 Hz than above 2 kHz`() {
+    assertTrue(bandRms(200.0) > highBandRms(2_000.0) * 3)   // measured ratio 7.7
 }
 
 @Test fun `signal is centred with no DC offset`() {
-    assertEquals(0.0, mean, 200.0)   // measured |mean| < 8
-}
-
-@Test fun `character is brown, adjacent samples strongly correlated`() {
-    assertTrue(lag1Correlation > 0.90)      // measured 0.974
-    assertTrue(firstDifferenceRatio < 0.15) // measured 0.053; white noise scores ~2.0
+    assertEquals(0.0, mean, 200.0)
 }
 
 @Test fun `same seed produces the same samples`() {
-    assertArrayEquals(BrownNoiseGenerator(Random(7)).fillOf(5_000), BrownNoiseGenerator(Random(7)).fillOf(5_000))
+    assertArrayEquals(NoiseSynth(seed = 7).fillOf(5_000), NoiseSynth(seed = 7).fillOf(5_000))
 }
 
 @Test fun `fill writes every element and never rails`() {
-    // Short.MIN_VALUE is the untouched marker; the generator clamps to -32767..32767
+    // Short.MIN_VALUE is the untouched marker; the synth clamps to -32767..32767
     val buffer = ShortArray(1_000) { Short.MIN_VALUE }
-    BrownNoiseGenerator(Random(3)).fill(buffer)
+    NoiseSynth(seed = 3).fill(buffer)
     assertTrue(buffer.none { it == Short.MIN_VALUE })
 }
 ```
 
-Write the metric helpers (`rms`, `maxAbs`, `mean`, `lag1Correlation` = `sum(x[i]*x[i+1])/(n-1)/variance`, `firstDifferenceRatio` = `sum((x[i+1]-x[i])^2)/(n-1)/variance`) as private functions in the test file.
+Helpers in the test file: `left()`/`right()` (de-interleave), `rms`, `mean`, `correlation`, `bandRms(cutoff)` (one-pole low-pass), `highBandRms(cutoff)` (one-pole high-pass, `a = 1/(1 + 2*PI*cutoff/44100)`), `highBandShare` = high-band energy / total energy.
 
 - [ ] **Step 2: Run the tests to verify they fail**
 
-Run: `./gradlew testDebugUnitTest --tests 'com.brownnoise.BrownNoiseGeneratorTest'`
-Expected: compile failure — `Unresolved reference 'BrownNoiseGenerator'`.
+Run: `./gradlew testDebugUnitTest --tests 'com.brownnoise.NoiseSynthTest'`
+Expected: FAIL — `Unresolved reference 'NoiseSynth'`.
 
-- [ ] **Step 3: Implement the generator**
+- [ ] **Step 3: Implement the voice**
 
-`BrownNoiseGenerator.kt` — exactly this algorithm (the constants are tuning, not to be re-derived):
+One class, constants fixed, no parameters beyond the seed:
 
-```kotlin
-package com.brownnoise
+- Per sample, per channel: white noise → `leaky = (leaky + 0.02*white)/1.02` → `body = leaky * 7.0`.
+- Low shelf: `sub += (body - sub) * (1 - exp(-2*PI*110/44100))`, then `body += sub * 1.2`.
+- Two-pole low-pass at 1.2 kHz, coefficient `1 - exp(-2*PI*1200/44100)`, applied twice.
+- DC blocker `y = x - prevIn + 0.995*prevOut`.
+- Slow swell shared by both channels: `1 + 0.12*sin(2*PI*0.05*t)`.
+- Soft clip `y/(1+|y|)`, then `* 0.42`, then clamp to `-32767..32767`.
 
-import kotlin.math.abs
-import kotlin.random.Random
-
-class BrownNoiseGenerator(private val random: Random = Random(1)) {
-    private var leaky = 0.0
-    private var dcPrevIn = 0.0
-    private var dcPrevOut = 0.0
-
-    fun next(): Short {
-        val white = random.nextDouble(-1.0, 1.0)
-        leaky = (leaky + 0.02 * white) / 1.02          // -6 dB/octave brown slope
-        val unfiltered = leaky * 7.0
-        val filtered = unfiltered - dcPrevIn + 0.995 * dcPrevOut   // one-pole DC blocker
-        dcPrevIn = unfiltered
-        dcPrevOut = filtered
-        val shaped = filtered / (1.0 + abs(filtered))  // soft clip, keeps peaks off the rails
-        return (shaped * 32767.0).toInt().coerceIn(-32767, 32767).toShort()
-    }
-
-    fun fill(out: ShortArray) {
-        for (i in out.indices) out[i] = next()
-    }
-}
-```
+`out` is interleaved: the loop advances two elements per frame and each channel keeps its own filter state.
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
-Run: `./gradlew testDebugUnitTest --tests 'com.brownnoise.BrownNoiseGeneratorTest'`
-Expected: `BUILD SUCCESSFUL`, 5 tests passed.
+Run: `./gradlew testDebugUnitTest --tests 'com.brownnoise.NoiseSynthTest'`
+Expected: `BUILD SUCCESSFUL`, 8 tests passed.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add app/src/main/java/com/brownnoise/BrownNoiseGenerator.kt app/src/test/java/com/brownnoise/BrownNoiseGeneratorTest.kt
-git commit -m "feat: brown noise generator with spectrum and level tests"
+git add app/src/main/java/com/brownnoise/NoiseSynth.kt app/src/test/java/com/brownnoise/NoiseSynthTest.kt
+git commit -m "feat: waterfall voice - deep, dark-topped, wide and quiet"
 ```
 
----
 
 ### Task 3: Playback state and the streaming service
 
@@ -227,7 +213,7 @@ git commit -m "feat: brown noise generator with spectrum and level tests"
 - Test: none (verified on device via adb; the DSP is already covered by Task 2)
 
 **Interfaces:**
-- Consumes: `BrownNoiseGenerator` from Task 2 (`fill(ShortArray)`).
+- Consumes: `NoiseSynth()` from Task 2 (`fill(ShortArray)` of interleaved stereo).
 - Produces:
   ```kotlin
   object Playback {
@@ -256,8 +242,8 @@ An `object` holding a `@Volatile private var playing`, a copy-on-write `CopyOnWr
 `onStartCommand` switches on `intent?.action`: `ACTION_START` → `startPlayback()`, then `return START_STICKY`; `ACTION_STOP` → `stopPlayback(); stopSelf(); return START_NOT_STICKY`; anything else (including a null intent after a system restart) → `startPlayback()` and `START_STICKY`, so a restarted service resumes the noise rather than sitting silent.
 
 `startPlayback()` is idempotent: return early if a generator thread already exists. Otherwise promote to foreground *first*, then create the track, then start the thread:
-- `AudioTrack` via `AudioTrack.Builder()`, `AudioAttributes` `USAGE_MEDIA` / `CONTENT_TYPE_SONIFICATION`, `AudioFormat` PCM 16-bit mono **44100 Hz**, `MODE_STREAM`, `bufferSizeInBytes = maxOf(AudioTrack.getMinBufferSize(44100, CHANNEL_OUT_MONO, ENCODING_PCM_16BIT) * 2, 32768)`. Call `track.play()`, then `Playback.setPlaying(true)`.
-- Generator thread named `brown-noise`, `Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)`, loop `while (running) { generator.fill(buffer); if (track.write(buffer, 0, buffer.size) < 0) break }` with `buffer = ShortArray(2048)`.
+- `val synth = NoiseSynth()`; `AudioTrack` via `AudioTrack.Builder()`, `AudioAttributes` `USAGE_MEDIA` / `CONTENT_TYPE_SONIFICATION`, `AudioFormat` PCM 16-bit **stereo** at 44100 Hz, `MODE_STREAM`, `bufferSizeInBytes = maxOf(AudioTrack.getMinBufferSize(44100, CHANNEL_OUT_STEREO, ENCODING_PCM_16BIT) * 2, 32768)`. Call `track.play()`, then `Playback.setPlaying(true)`.
+- Generator thread named `brown-noise`, `Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)`, loop `while (running) { synth.fill(buffer); if (track.write(buffer, 0, buffer.size) < 0) break }` with `buffer = ShortArray(4096)` (2048 stereo frames).
 
 `stopPlayback()` is idempotent and safe when never started: clear `running`, `thread?.join(2000)`, `thread = null`, `track?.let { it.pause(); it.flush(); it.stop(); it.release() }`, `track = null`, `Playback.setPlaying(false)`. `stopPlayback()` must be reachable from `onDestroy` too, and `onDestroy` must call it — a killed service must never leave audio running.
 

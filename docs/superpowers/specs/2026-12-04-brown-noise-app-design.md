@@ -18,6 +18,8 @@ to start, tap once to stop, nothing else.
   a Stop action.
 - Stops when something else takes the audio, such as an incoming call or
   another app starting playback.
+- Sounds like a huge waterfall: deep, wide, dark-topped, and slow-moving,
+  rather than a loud static hiss.
 - Runs on the connected phone (motorola moto g 5G (2022), Android 13, API
   33), and on any Android 8.0+ (API 26) device.
 
@@ -86,14 +88,21 @@ build is reproducible rather than dependent on the system Gradle.
   `START_STICKY`, `stopWithTask=false` so swiping the app away does not
   silently kill the night's noise.
 - **Audio path** — `AudioTrack` in `MODE_STREAM` on the `STREAM_MUSIC`
-  usage, 44.1 kHz, mono, 16-bit PCM, buffer of `max(minBufferSize,
+  usage, 44.1 kHz, **stereo**, 16-bit PCM, buffer of `max(minBufferSize,
   8192 frames)` ×2 so a Doze stall cannot underrun. A dedicated
   priority-boosted thread generates and blocks on writes; it exits on stop.
-- **Noise algorithm** — leaky integrator over uniform white noise
-  (`b = (b + 0.02 * white) / 1.02`, then a running DC blocker), scaled and
-  soft-clipped to 16-bit. That is the standard −6 dB/octave brown slope;
-  tuned by ear against a reference. Loudness sits comfortably above silence
-  but is controlled by the phone's media volume keys.
+- **Noise algorithm — the waterfall voice.** Two independent noise streams,
+  one per ear, each a leaky integrator over uniform white noise
+  (`b = (b + 0.02 * white) / 1.02`, the −6 dB/octave brown slope) with a
+  110 Hz low shelf adding weight below the body, then a two-pole low-pass at
+  1.2 kHz that kills the hiss (a waterfall's top end is dark, not airy),
+  then a DC blocker and a soft clip. A 0.05 Hz swell at ±12% moves the
+  level slowly, so it breathes like water instead of roaring flat. Measured:
+  **−18 dBFS RMS**, peak under 10 k, left/right correlation ≈ 0.
+- **Level** — deliberately quiet: this is sleep audio on headphones, and the
+  first voice shipped at −12 dBFS was uncomfortably loud. Chosen by ear in a
+  three-way audition on the connected phone; the phone's media keys remain
+  the volume control.
 - **Notification** — low-importance, ongoing, silent channel. Shows
   "Brown noise playing" with a Stop action; tapping the body opens the
   activity. Stop from the notification stops audio, the service, and the
