@@ -19,7 +19,7 @@ import os
 import random
 import sys
 
-VOICE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "voice.json")
+VOICE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "voice.json")
 BLOCK_FRAMES = 44100  # one second per write, so a long render stays flat in memory
 
 

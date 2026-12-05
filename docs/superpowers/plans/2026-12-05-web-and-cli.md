@@ -4,7 +4,7 @@
 
 **Goal:** The same waterfall voice, playable on a work machine — a browser page served by GitHub Pages and a stdlib-only Python CLI that renders WAV — with the voice defined once as data and verified across all three implementations.
 
-**Architecture:** `voice.json` at the repo root holds the seven DSP constants and the measured reference metrics. Kotlin, JavaScript and Python each read it and each must reproduce the reference within tight tolerances; that conformance check is what makes "the same sound" a fact rather than a claim.
+**Architecture:** `docs/voice.json` (the Pages root, so the browser can reach it) holds the seven DSP constants and the measured reference metrics. Kotlin, JavaScript and Python each read it and each must reproduce the reference within tight tolerances; that conformance check is what makes "the same sound" a fact rather than a claim.
 
 **Tech Stack:** Kotlin/JUnit (existing), plain ES modules + AudioWorklet + vanilla HTML, Python 3 stdlib (`wave`, `math`), GitHub Pages served from `/docs`.
 
@@ -33,7 +33,7 @@
 ### Task 1: Voice as data, with Kotlin pinned to it
 
 **Files:**
-- Create: `voice.json`
+- Create: `docs/voice.json`
 - Create: `app/src/main/java/com/brownnoise/VoiceSpec.kt`
 - Modify: `app/src/main/java/com/brownnoise/NoiseSynth.kt` (use `VoiceSpec`)
 - Modify: `app/build.gradle.kts` (add `testImplementation("org.json:json:20240303")`)
@@ -54,7 +54,7 @@
 
 - [ ] **Step 1: Write the failing test**
 
-`VoiceSpecTest.kt` reads `../voice.json` (unit tests run in `app/`), parses it with `org.json.JSONObject`, and has two tests:
+`VoiceSpecTest.kt` reads `../docs/voice.json` (unit tests run in `app/`), parses it with `org.json.JSONObject`, and has two tests:
 
 - `every constant in voice.json matches the Kotlin spec`: for each of the 11 keys, asserts `JSONObject.getDouble(key) == VoiceSpec.<constant>` exactly. Missing file, missing key, or a value edited in one place only must fail.
 - `the Kotlin synth reproduces the reference metrics`: renders 5 s warm-up + 20 s at seed 1, computes `rmsDbfs`, `peak`, `stereoCorrelation`, `highBandShare8k`, `lowToHighRatio` (same definitions as `NoiseSynthTest`), and asserts each within: `±0.2 dB`, `±2%`, `±0.03`, `±10% relative`, `±5% relative`.

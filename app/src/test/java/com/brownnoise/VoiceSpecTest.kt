@@ -15,7 +15,7 @@ import java.io.File
  */
 class VoiceSpecTest {
 
-    private val root = JSONObject(File("../voice.json").readText())
+    private val root = JSONObject(File("../docs/voice.json").readText())
     private val voice = root.getJSONObject("voice")
     private val reference = root.getJSONObject("reference")
 

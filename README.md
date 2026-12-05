@@ -29,7 +29,7 @@ no audio assets.
 
 ## The same sound on a computer
 
-The voice is defined once, in [`voice.json`](voice.json), and reproduced by
+The voice is defined once, in [`docs/voice.json`](docs/voice.json), and reproduced by
 three implementations that are checked against each other.
 
 **Browser** — <https://bpbenpatterson.github.io/brown-noise/> (nothing to
