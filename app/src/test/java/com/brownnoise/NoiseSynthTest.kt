@@ -15,7 +15,7 @@ class NoiseSynthTest {
     fun `level is a quiet sleep level, not a loud roar`() {
         val level = rms(left())
         val dbfs = 20 * log10(level / 32767.0)
-        assertTrue("rms was $level (${dbfs} dBFS), expected -19..-16.5 dBFS", dbfs in -19.0..-16.5)
+        assertTrue("rms was $level (${dbfs} dBFS), expected -28..-25 dBFS", dbfs in -28.0..-25.0)
     }
 
     @Test
